@@ -176,7 +176,7 @@ ok(ns == "Ice-cold (full)" and w == 1.00, "a score of 10 from neutral triggers i
 ns2, w2 = ACT.hyst_zone_target(20.0, ns)
 ok(ns2 == "Ice-cold (full)" and w2 == 1.00, "20 hasn't reached the exit threshold (25) -- stays ice-cold/full")
 ns3, w3 = ACT.hyst_zone_target(26.0, ns2)
-ok(ns3 == "Neutral (default)" and w3 == 0.50, "26 triggers the exit, back to neutral")
+ok(ns3 == "Pessimistic (add)" and w3 == 0.75, "26 leaves ice-cold for the add tier, not straight to neutral")
 # Thresholds revised 2026-09 (52<=s<75 enter, s<46 or s>=76 exit) -- see
 # actionable.py's HYST_STATES note: a local return-curve scan on this
 # strategy's own 2016-09+ window, run after the momentum-dimension

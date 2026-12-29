@@ -79,6 +79,8 @@ def fetch_hs300_pe(start="2021-08-01"):
                       **get_cookie_csrf(url="https://legulegu.com/stockdata/sz50-ttm-lyr"))
     df = pd.DataFrame(r.json()["data"])
     df = df[df["date"] >= start][["date", "addTtmPe", "addTtmPeQuantile"]]
+    # Month-end rows only: the last one is a provisional "latest" value.
+    df = df[df["date"].str[:7] < datetime.now().date().isoformat()[:7]]
     df.columns = ["date", "pe_ttm", "pe_q"]
     out = os.path.join(DATA, "hs300_pe_5y.csv")
     df.to_csv(out, index=False, encoding="utf-8-sig")

@@ -17,13 +17,13 @@ itself (fund subscription/redemption lag of 1-2 weeks makes that impractical).
      series only, no per-stock scraping (~40 s) — and computes the
      five-dimension ASI score (valuation despair, cooling, momentum,
      leverage sentiment, speculation extremity — see `asi/indicators.py`);
-   - re-scores every day since `asi/data/asi_history.csv` was last
-     committed and 5-day-smooths the series (decisions execute with lag, so
-     single-day noise is discarded);
-   - replays the hysteresis state machine (`asi/actionable.py:
-     hyst_zone_target`) over that series to get yesterday's and today's
-     state — it only acts at the two ends validated by backtest and does
-     **not** trade the "no edge" middle band.
+   - reads the days recorded since `asi/data/asi_history.csv` from the data
+     branch (`asi/live_store.py`) and 5-day-smooths the series (decisions
+     execute with lag, so single-day noise is discarded);
+   - continues the hysteresis state machine (`asi/actionable.py:
+     StateMachine`) from the last published state — it only acts at the two
+     ends validated by backtest and does **not** trade the "no edge" middle
+     band.
 2. If the state **changed** today (a first-crossing event), that is the
    actionable trigger. Report it clearly and tell the user the target
    satellite-sleeve weight to move to. If the state did **not** change,
@@ -47,11 +47,15 @@ always prints one JSON line to stdout, e.g.:
  "triggered":true,"alert":"..."}
 ```
 
+If `signal_ok` is `false`, too many inputs are missing: the state is held.
+Say that the data is incomplete (`missing_inputs`, `source_notes`) and that
+nothing should be traded on this reading.
+
 ## Interpreting the result
 
 | `new_state` | Satellite weight | Meaning |
 |---|---|---|
-| Ice-cold (full) | 100% | ASI 5-day-smoothed < 15 (exit at >= 25) — rare, deepest panic tier |
+| Ice-cold (full) | 100% | ASI 5-day-smoothed < 15 (back to "add" at >= 25) — rare, deepest panic tier |
 | Pessimistic (add) | 75% | ASI 5-day-smoothed < 28 (exit at >= 40) — add to the reserve |
 | Neutral (default) | 50% | No signal — baseline allocation, do nothing |
 | Optimistic (trim) | 20% | ASI 5-day-smoothed in [52, 75) (exit below 46 or at >= 76), **or** short-term overheating `heat` >= 0.90 (exit after a 10% fall or 120 trading days) — trim the reserve |

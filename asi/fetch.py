@@ -12,6 +12,7 @@ Data-fetching layer. All free public endpoints, all disk-cached:
       current PB, giving a [measured] below-book-value denominator that
       replaces v1's hardcoded TOTAL_A_SHARES = 5400.
 """
+import datetime as dt
 import json, os, random, time, urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 
@@ -98,8 +99,19 @@ def _kline(sym, n, rotate=False):
 
 
 def index_daily(sym="sh000001"):
-    """[[date, close, volume], ...] in chronological order."""
-    return cached_json("idx_" + sym, lambda: _kline(sym, 6000))
+    """[[date, close, volume], ...] in chronological order, completed days only."""
+    return drop_open_session(cached_json("idx_" + sym, lambda: _kline(sym, 6000), max_age=1800),
+                             dt.datetime.now(dt.timezone.utc))
+
+
+def drop_open_session(rows, now_utc):
+    """Without today's bar while the market is still trading: its close and
+    volume are partial, and a daily reading must not be built (or recorded)
+    from them. Beijing time, UTC+8 all year; the close auction ends 15:00."""
+    bj = now_utc + dt.timedelta(hours=8)
+    if rows and rows[-1][0] == bj.date().isoformat() and (bj.hour, bj.minute) < (15, 5):
+        return rows[:-1]
+    return rows
 
 
 def stock_daily(sym):

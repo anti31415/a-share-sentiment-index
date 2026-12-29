@@ -50,7 +50,7 @@ data = {"as_of": "2026-09-20", "indices": [fake("sh000001", True, "Optimistic (t
 page = R.render(data, R.merged_labels(None))
 ok(page.count("<svg") == 2, "one chart per index")
 ok("State changes today" in page and "short-term overheating" in page, "a state change and its reason are in the headline")
-ok("Inputs unavailable today: iv_temp" in page, "missing inputs are flagged")
+ok("Inputs unavailable today: implied volatility" in page, "missing inputs are flagged")
 ok("History for this index starts 2020-01-02" in page, "a short-history index is flagged")
 ok('class="hot"' in page, "overheating days are marked on the chart")
 with tempfile.NamedTemporaryFile("w", suffix=".json", delete=False, encoding="utf-8") as f:

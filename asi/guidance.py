@@ -144,14 +144,24 @@ def reference_table(series):
     return rows
 
 
-def sleeve_plan(target_weight, reserve, n_funds, invested=0.0, triggered=False):
+def sleeve_plan(target_weight, reserve, n_funds, invested=None, triggered=False):
     """Money view of a target satellite weight. `reserve` is the flexible
     cash sleeve, `invested` how much of it is currently in the funds (above
     the core holdings, which this never touches). Orders are only proposed on
     a trigger day: the rule acts on first crossings, so a gap between the
     target and what is actually invested on a quiet day is shown, not traded
-    -- e.g. no topping up the sleeve while the state is "Optimistic (trim)"."""
+    -- e.g. no topping up the sleeve while the state is "Optimistic (trim)".
+
+    invested=None means the caller doesn't know what is actually held. Only
+    the target is given then: guessing that every earlier signal was executed
+    understates (or overstates) the order for anyone who skipped one."""
     target = round(target_weight * reserve, 2)
+    if invested is None:
+        return {"reserve": reserve, "target_invested": target, "target_cash": round(reserve - target, 2),
+                "currently_invested": None, "gap_to_target": None,
+                "action": "adjust_to_target" if triggered else "hold",
+                "order_total": None, "order_per_fund": None,
+                "target_per_fund": round(target / n_funds, 2)}
     gap = round(target - invested, 2)
     action = "hold"
     if triggered and abs(gap) >= 0.005 * reserve:

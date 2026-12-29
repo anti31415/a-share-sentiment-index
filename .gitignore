@@ -1,6 +1,7 @@
 __pycache__/
 *.pyc
 asi/data/cache/
+asi/data/live/
 asi/data/tranche_state.json
 .claude/settings.local.json
 

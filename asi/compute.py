@@ -79,6 +79,27 @@ def zone_of(score):
     return len(ZONES) - 1, ZONES[-1][2], ZONES[-1][3], ZONES[-1][4]
 
 
+# A live day whose member coverage is below this neither moves the signal nor
+# enters the 5-day mean. Every threshold (28 / 52 / 75 ...) was calibrated with
+# all inputs present; losing one member of a two-member dimension silently
+# changes what the score measures. 0.90 tolerates one small gap (the limit
+# pools, 6%, or one margin series, 5.5%) and stops on the loss of either
+# valuation input (27.5% each) or of implied volatility (11%).
+MIN_MEMBER_COVERAGE = 0.90
+
+
+def member_coverage(values):
+    """Share of the model's weight whose inputs are actually present, counted
+    per indicator (a dimension's weight split evenly over its members).
+    `coverage` in compute() is per dimension, so it still reads 1.0 when a
+    dimension has lost half its inputs."""
+    got = 0.0
+    for d in DIMENSIONS:
+        have = sum(1 for k in d["members"] if values.get(k) is not None)
+        got += d["weight"] * have / float(len(d["members"]))
+    return round(got / W_TOTAL, 3)
+
+
 def compute(values, min_coverage=0.70, require_valuation=True):
     """
     values: {indicator_key: raw_value}

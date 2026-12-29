@@ -302,6 +302,9 @@ sentiment-index/
 │   ├── report_actionable.py Its backtest report (python asi/report_actionable.py)
 │   ├── run_daily.py         One command: fetch -> score -> append to history -> print
 │   ├── check_signal.py      Machine-readable daily signal check (for the scheduled task)
+│   ├── indices.py           The same signal for seven indices; --record writes the day down
+│   ├── live_store.py        Recorded inputs + published states on the data branch
+│   ├── report_indices.py    HTML report of indices.py's output
 │   ├── download.py          One-off bulk data pull into the disk cache
 │   └── data/
 │       ├── asi_history.csv          the full daily series (v1 and v2 scored side by side)
@@ -309,12 +312,44 @@ sentiment-index/
 │       ├── cn10y_5y.csv, hs300_pe_5y.csv, margin_account_info.csv,
 │       │   qvix_50etf.csv, below_book_rate.csv                          raw source data
 │       └── cache/                   gzip HTTP cache (gitignored)
-├── tests/test_compute.py    68 unit tests
+├── tests/                   Unit tests, one script per area (python tests/<file>.py)
 ├── sentiment_index_v1.py    the original prototype, kept ONLY so v2 can be
 │                             scored against it on identical inputs for comparison
 ├── .claude/skills/asi-signal-check/SKILL.md   packages check_signal.py as a Claude Code skill
 └── requirements.txt
 ```
+
+## Live-signal safeguards (2026-12)
+
+On 2026-11-26 the daily check announced "add" on a reading of 26.6. Two inputs
+had silently gone missing (the hand-refreshed PE behind ERP had expired, and
+the QVIX feed had stopped); with both filled in the reading was 34.8 and
+nothing had been crossed. `coverage` still read 100%, because it was counted
+per dimension. What changed:
+
+- **Input coverage gate.** Coverage is counted per indicator. A live day below
+  90% (either valuation input, implied volatility, or both margin series
+  missing) holds every state and says so; it does not enter the 5-day mean.
+- **Sources.** PE is fetched live, using month-end values only, as in the
+  backtest. When QVIX is missing, it is estimated from the Shanghai Stock
+  Exchange's per-contract implied volatilities and flagged as an estimate
+  (leave-one-out mean error 0.35 points on 14 dates). Failures are reported
+  in `source_notes` instead of being swallowed.
+- **Recorded days.** Inputs and published states are written once to the
+  data-only branch `claude/asi-live-data` (`live_store.py`). Before, each run
+  re-scored the past from whatever the sources still served, which moved an
+  already published exit from 10-08 to 09-17. A trigger now means "differs
+  from the last published state", so a failed run is caught up with and a
+  market holiday triggers nothing.
+- **Ice-cold is reachable.** "Add" deepens to "ice-cold" below 15 and steps
+  back at 25. This changes no trade in the 10-year backtest (the smoothed
+  score never went below 15 in it).
+- **No guessed order sizes.** Without `--invested` the sleeve plan gives the
+  target amount only.
+
+ERP deliberately still uses month-end PE: scaling PE by the daily index close
+lowers the 5-year backtest from 5.8% to 5.0% a year at the current thresholds,
+so it needs a joint recalibration first.
 
 ## What's still open
 

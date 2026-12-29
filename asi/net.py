@@ -10,6 +10,17 @@ _UA = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.
 STATS = {"http": 0, "retry": 0, "cache": 0, "fail": 0}
 BLOCKED = (403, 429, 456, 501)
 
+# Why an input is missing. The fetchers degrade to "missing" instead of
+# raising, so one dead source doesn't take the whole check down -- but the
+# cause has to surface somewhere, or an outage can last a month unnoticed.
+NOTES = []
+
+
+def note(source, why):
+    msg = "%s: %s" % (source, str(why)[:200])
+    if msg not in NOTES:
+        NOTES.append(msg)
+
 
 def fetch(url, retries=6, timeout=30, data=None, headers=None):
     h = dict(_UA)
@@ -64,10 +75,12 @@ def days_between(a, b):
     return (p(b) - p(a)).days
 
 
-def cached_json(key, build):
-    """data/cache/<key>.json.gz -- returned on a hit, otherwise build() fetches and it's persisted."""
+def cached_json(key, build, max_age=None):
+    """data/cache/<key>.json.gz -- returned on a hit, otherwise build() fetches and it's persisted.
+    max_age (seconds) expires the hit; without it an entry is kept forever."""
     p = os.path.join(CACHE, key + ".json.gz")
-    if os.path.exists(p) and os.path.getsize(p) > 1:
+    fresh = os.path.exists(p) and (max_age is None or time.time() - os.path.getmtime(p) < max_age)
+    if fresh and os.path.getsize(p) > 1:
         STATS["cache"] += 1
         try:
             with gzip.open(p, "rt", encoding="utf-8") as f:

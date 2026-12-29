@@ -36,6 +36,7 @@ import bisect
 import csv
 import os
 
+import net
 from net import days_between, em_datacenter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -62,10 +63,11 @@ def _load_csv(path, key, val):
     return out
 
 
-# Forward-fill limits. PE is refreshed by hand (fetch_erp_data.py, legulegu
-# needs a cookie/CSRF session), so it gets a month and a half before ERP drops
-# out; the bond yield is extended live below, so only a short gap is filled.
+# Forward-fill limits. PE is month-end data, extended live below, so its
+# normal age reaches ~31 days plus a holiday; past PE_WARN_DAYS the live source
+# has stopped and there are still ~10 days to fix it before ERP drops out.
 PE_MAX_STALE_DAYS = 45
+PE_WARN_DAYS = 35
 Y10_MAX_STALE_DAYS = 4
 
 
@@ -84,10 +86,51 @@ def _y10_live_tail(since):
     try:
         rows = em_datacenter("RPTA_WEB_TREASURYYIELD", "SOLAR_DATE,EMM00166466",
                              "SOLAR_DATE", since)
-    except Exception:                                # noqa: BLE001
+    except Exception as e:                           # noqa: BLE001
+        net.note("cn10y", e)
         return {}
     return {d: float(r["EMM00166466"]) for d, r in rows
             if r.get("EMM00166466") is not None}
+
+
+PE_PAGE = "https://legulegu.com/stockdata/sz50-ttm-lyr"
+PE_API = "https://legulegu.com/api/stockdata/index-basic-pe?token=%s&indexCode=000300.SH"
+
+
+def _pe_live():
+    """{date: CSI300 cap-weighted TTM PE} from legulegu, stdlib only. The API
+    wants the session cookie of an ordinary page view and a token that is the
+    md5 of today's date."""
+    import datetime
+    import hashlib
+    import http.cookiejar
+    import json
+    import urllib.request
+    op = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(http.cookiejar.CookieJar()))
+    op.addheaders = [("User-Agent", "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36")]
+    op.open(PE_PAGE, timeout=20).read()
+    beijing = datetime.datetime.now(datetime.timezone.utc) + datetime.timedelta(hours=8)
+    token = hashlib.md5(beijing.date().isoformat().encode()).hexdigest()
+    data = json.loads(op.open(PE_API % token, timeout=20).read())["data"]
+    return {r["date"][:10]: float(r["addTtmPe"]) for r in data if r.get("addTtmPe")}
+
+
+def complete_months(pe, today):
+    """Drops the running month's provisional row. The series is month-end
+    data, and the backtest only ever saw month-end values, but the endpoint
+    also serves a "latest" row that moves every day."""
+    return {d: v for d, v in pe.items() if d[:7] < today[:7]}
+
+
+def load_pe(today, live=True):
+    pe = _load_csv(PE_CSV, "date", "pe_ttm")
+    if live:
+        try:
+            last = max(pe) if pe else ""
+            pe.update({d: v for d, v in _pe_live().items() if d > last})
+        except Exception as e:                       # noqa: BLE001
+            net.note("pe", e)
+    return complete_months(pe, today)
 
 
 def daily_series(dates):
@@ -98,8 +141,11 @@ def daily_series(dates):
     y10 = _load_csv(Y10_CSV, "date", "y10")
     if y10 and dates and max(dates) > max(y10):
         y10.update(_y10_live_tail(max(y10)))
-    pe = _load_csv(PE_CSV, "date", "pe_ttm")
+    pe = load_pe(max(dates)) if dates else {}
     y10_keys, pe_keys = sorted(y10), sorted(pe)
+    if pe_keys and days_between(pe_keys[-1], max(dates)) > PE_WARN_DAYS:
+        net.note("pe", "latest month-end PE is %s; ERP drops out %d days after it"
+                 % (pe_keys[-1], PE_MAX_STALE_DAYS))
     out = {}
     for d in dates:
         if d < START:

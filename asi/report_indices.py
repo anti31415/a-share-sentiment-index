@@ -25,6 +25,14 @@ LABELS = {
     "headline_changes": "State changes today: {items}.",
     "headline_quiet": "No index changed state today.",
     "headline_missing": "Inputs unavailable today: {items} — the affected dimensions are renormalised.",
+    "headline_blocked": "Too many inputs are missing for a valid reading: every state is held and no order "
+                        "should be placed until the data is back. Scores shown are the last valid ones.",
+    "headline_estimated": "Estimated today (official source unavailable): {items}.",
+    "input_names": {"broken_net_rate": "below-book rate", "erp": "equity risk premium",
+                    "vol_temp": "volume-price temperature", "iv_temp": "implied volatility", "rsi14": "RSI",
+                    "bias60": "BIAS60", "drawdown": "drawdown", "margin_chg5": "margin balance change",
+                    "margin_buy_ratio": "margin buy ratio", "limit_up_rate": "limit-up rate",
+                    "limit_down_rate": "limit-down rate", "max_consec_limit": "longest limit-up streak"},
     "table_title": "Today at a glance",
     "cols": ["Index", "Close", "Change", "ASI (5d)", "Heat", "State", "Rarity", "3-month odds", "6-month odds"],
     "charts_title": "Year to date",
@@ -216,11 +224,15 @@ def render(data, L):
                                              (" (" + L["reasons"][s["trigger_reason"]] + ")") if s["trigger_reason"] else "")
                           for s in changes)
         o.append("<p><b>%s</b></p>" % esc(L["headline_changes"].format(items=items)))
-    else:
+    elif prim.get("signal_ok", True):
         o.append("<p>%s</p>" % esc(L["headline_quiet"]))
-    missing = sorted({m for s in idx for m in s["missing_inputs"]})
-    if missing:
-        o.append('<p class="warn">%s</p>' % esc(L["headline_missing"].format(items=", ".join(missing))))
+    if not prim.get("signal_ok", True):
+        o.append('<p class="warn"><b>%s</b></p>' % esc(L["headline_blocked"]))
+    for key, field in (("headline_missing", "missing_inputs"), ("headline_estimated", "estimated_inputs")):
+        items = sorted({m for s in idx for m in s.get(field, [])})
+        if items:
+            o.append('<p class="warn">%s</p>' % esc(L[key].format(
+                items=", ".join(L["input_names"].get(m, m) for m in items))))
     o.append("</div>")
 
     o.append("<h2>%s</h2><div class=\"tbl\"><table><thead><tr>%s</tr></thead><tbody>" % (

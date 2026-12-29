@@ -148,16 +148,28 @@ def hyst_zone_target(score, state):
     """
     Hysteresis state machine: `state` is the currently active state name.
     Only an `enter` condition moves into a state; only an `exit` condition
-    returns it to neutral.
+    leaves it. The two buy tiers are a ladder: "add" deepens to "ice-cold"
+    below 15, and "ice-cold" steps back to "add" from 25.
     Returns (new state name, the satellite weight for that new state) --
     the weight is always determined by the NEW state, never the old one.
     """
     # Thresholds must match HYST_STATES above -- see its 2026-09 note for
     # why these moved off the original 15/25/40/65/80/55 set.
     if state == "Ice-cold (full)":
-        new_state = "Neutral (default)" if score >= 25 else state
+        # Leaving ice-cold steps back to "add" until that state's own exit is
+        # reached; going straight to neutral at 25 would re-enter "add" (< 28)
+        # the next day, i.e. sell down to 50% and buy back to 75%.
+        if score < 25:
+            new_state = state
+        else:
+            new_state = "Pessimistic (add)" if score < 40 else "Neutral (default)"
     elif state == "Pessimistic (add)":
-        new_state = "Neutral (default)" if score >= 40 else state
+        # A smoothed score passes 28 before 15, so without this step the
+        # ice-cold tier could never be reached.
+        if score < 15:
+            new_state = "Ice-cold (full)"
+        else:
+            new_state = "Neutral (default)" if score >= 40 else state
     elif state == "Optimistic (trim)":
         new_state = "Neutral (default)" if (score < 46 or score >= 76) else state
     else:
@@ -223,6 +235,23 @@ class StateMachine:
         self.trim_by = None
         self.trim_day = None
         self.trim_close = None
+
+    def snapshot(self):
+        """What has to survive between runs to continue exactly where this
+        machine stands (see live_store.py)."""
+        trimmed = self.state == TRIM
+        return {"state": self.state,
+                "trim_by": self.trim_by if trimmed else None,
+                "trim_days": self.day - self.trim_day if trimmed else None,
+                "trim_close": self.trim_close if trimmed else None}
+
+    @classmethod
+    def restore(cls, snap):
+        m = cls(snap["state"])
+        if m.state == TRIM:
+            m.trim_by, m.trim_close = snap["trim_by"], snap["trim_close"]
+            m.trim_day = -int(snap["trim_days"] or 0)
+        return m
 
     def step(self, score, heat=None, close=None):
         """Advance one day. Returns (new_state, weight, reason) -- reason is

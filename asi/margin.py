@@ -27,8 +27,10 @@ Three derived series feed the "leverage sentiment" dimension:
 """
 import bisect
 import csv
+import functools
 import os
 
+import net
 from net import days_between, em_datacenter
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -74,12 +76,16 @@ def fetch_and_save():
 MAX_STALE_DAYS = 4
 
 
+# One request per run: every index's heat score needs this series, and asking
+# nine times got throttled -- or left some indices with it and some without.
+@functools.lru_cache(maxsize=None)
 def _live_tail(since):
     try:
         rows = em_datacenter("RPTA_WEB_MARGIN_DAILYTRADE",
                              "STATISTICS_DATE,FIN_BALANCE,LOAN_BALANCE,FIN_BUY_AMT",
                              "STATISTICS_DATE", since)
-    except Exception:                                # noqa: BLE001
+    except Exception as e:                           # noqa: BLE001
+        net.note("margin", e)
         return {}
     out = {}
     for d, r in rows:

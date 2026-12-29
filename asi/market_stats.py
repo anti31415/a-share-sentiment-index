@@ -20,6 +20,7 @@ import json
 import os
 import urllib.parse
 
+import net
 from net import fetch
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -64,8 +65,8 @@ def below_book_counts(live=True):
             rows = _fetch_below_book()
             if rows:
                 return rows
-        except Exception:                            # noqa: BLE001
-            pass
+        except Exception as e:                       # noqa: BLE001
+            net.note("below-book", e)
     out = {}
     if os.path.exists(BELOW_BOOK_CSV):
         with open(BELOW_BOOK_CSV, encoding="utf-8") as f:
@@ -103,7 +104,8 @@ def limit_pools(dates, listed_by_date, workers=6):
         try:
             up = _pool("ZT", d, "fbt:asc")
             down = _pool("DT", d, "fund:asc")
-        except Exception:                            # noqa: BLE001
+        except Exception as e:                       # noqa: BLE001
+            net.note("limit pools", e)
             return d, None
         if not up:          # an empty limit-up pool means "not served", not "none hit"
             return d, None

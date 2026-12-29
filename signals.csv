@@ -1,0 +1,8 @@
+date,symbol,close,asi,asi_sm,heat,state,trim_by,trim_days,trim_close,signal_ok
+2026-12-28,sh000001,3553.67,40.7,42.32,0.2423,Neutral (default),,,,1
+2026-12-28,sh000016,2748.944,41.0,42.32,0.2157,Neutral (default),,,,1
+2026-12-28,sh000300,3899.959,40.9,42.36,0.2127,Neutral (default),,,,1
+2026-12-28,sh000680,1402.014,40.4,41.52,0.294,Neutral (default),,,,1
+2026-12-28,sz399001,10274.878,40.2,42.18,0.193,Neutral (default),,,,1
+2026-12-28,sz399005,6513.672,40.4,42.2,0.249,Neutral (default),,,,1
+2026-12-28,sz399006,2194.403,41.1,42.56,0.1713,Neutral (default),,,,1

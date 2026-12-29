@@ -73,7 +73,7 @@ def push(message):
         parent = f.read().strip()
     tree = "".join("100644 blob %s\t%s\n" % (
         _git("hash-object", "-w", "--no-filters", os.path.join(LIVE_DIR, n)).decode().strip(), n) for n in FILES)
-    keep = [ln for ln in _git("ls-tree", parent).decode().splitlines() if ln.split("\t")[1] not in FILES]
+    keep = [ln for ln in _git("ls-tree", "--full-tree", parent).decode().splitlines() if ln.split("\t")[1] not in FILES]
     tree = _git("mktree", input=("\n".join(keep + [tree])).lstrip("\n").encode()).decode().strip()
     if tree == _git("rev-parse", parent + "^{tree}").decode().strip():
         return False

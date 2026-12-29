@@ -193,7 +193,9 @@ with tempfile.TemporaryDirectory() as tmp:
     git("commit", "-qm", "seed")
     git("remote", "add", "origin", os.path.join(tmp, "o.git"))
     git("push", "-q", "origin", "HEAD:refs/heads/" + LS.BRANCH)
-    LS.HERE, LS.LIVE_DIR = os.path.join(tmp, "a"), os.path.join(tmp, "a", "live")
+    LS.HERE = os.path.join(tmp, "a", "asi")         # a subdirectory, as in the real repository
+    os.makedirs(LS.HERE)
+    LS.LIVE_DIR = os.path.join(LS.HERE, "live")
     LS.TIP = os.path.join(LS.LIVE_DIR, "branch_tip.txt")
     LS.pull()
     ok(LS.push("same") is False, "nothing changed -> no commit")
